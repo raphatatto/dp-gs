@@ -1,0 +1,1075 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>TietêWatch — Monitoramento de Resíduos</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600;9..40,700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+
+<style>
+  :root {
+    --bg: #f0f2f5;
+    --surface: #ffffff;
+    --surface2: #f7f8fa;
+    --border: #e4e7ec;
+    --text: #0f1117;
+    --text2: #6b7280;
+    --text3: #9ca3af;
+    --blue: #2563eb;
+    --blue-bg: #dbeafe;
+    --green: #16a34a;
+    --green-bg: #dcfce7;
+    --red: #dc2626;
+    --red-bg: #fee2e2;
+    --amber: #d97706;
+    --amber-bg: #fef3c7;
+    --orange: #ea580c;
+    --shadow-sm: 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
+    --shadow: 0 4px 16px rgba(0,0,0,0.07);
+    --radius: 16px;
+    --radius-sm: 10px;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .page { max-width: 1380px; margin: 0 auto; padding: 32px 28px 60px; }
+
+  /* ── HEADER ── */
+  .page-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 24px;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .page-brand { display:flex; align-items:center; gap:10px; }
+
+  .brand-icon {
+    width: 38px; height: 38px;
+    background: var(--blue);
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  .brand-icon svg { width:20px; height:20px; stroke:#fff; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+
+  .page-title { font-size: 1.85rem; font-weight: 700; letter-spacing: -0.8px; color: var(--text); }
+  .page-subtitle { font-size: 0.75rem; color: var(--text3); margin-top: 3px; font-family:'DM Mono',monospace; }
+
+  .header-right { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+
+  .status-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 6px 12px;
+    border-radius: 20px;
+    background: var(--red-bg);
+    border: 1px solid #fca5a5;
+    font-size: 0.75rem; font-weight: 600; color: var(--red);
+  }
+
+  .status-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--red);
+    animation: blink 1.2s infinite;
+  }
+
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.25} }
+
+  /* ── CONTROLS ── */
+  .seg-group {
+    display: flex;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--surface2);
+  }
+
+  .seg-btn {
+    padding: 5px 13px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.78rem;
+    font-weight: 500;
+    color: var(--text2);
+    background: transparent;
+    border: none;
+    border-right: 1px solid var(--border);
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+
+  .seg-btn:last-child { border-right: none; }
+  .seg-btn:hover:not(.active) { background: var(--border); color: var(--text); }
+  .seg-btn.active { background: var(--text); color: #fff; font-weight: 600; }
+
+  .select-ctrl {
+    padding: 5px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface2);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.78rem;
+    font-weight: 500;
+    color: var(--text);
+    cursor: pointer;
+    appearance: none;
+    -webkit-appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239ca3af' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 8px center;
+    padding-right: 26px;
+  }
+
+  /* flash animation when a chart updates */
+  @keyframes flashUpdate {
+    0%   { box-shadow: 0 0 0 3px rgba(37,99,235,0.25); }
+    100% { box-shadow: var(--shadow-sm); }
+  }
+  .chart-updated { animation: flashUpdate 0.5s ease-out forwards; }
+
+  /* ── CARD ── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 22px;
+    box-shadow: var(--shadow-sm);
+    transition: box-shadow 0.2s;
+  }
+
+  .card:hover { box-shadow: var(--shadow); }
+
+  .card-header {
+    display: flex; align-items: flex-start; justify-content: space-between;
+    margin-bottom: 18px; gap: 10px;
+  }
+
+  .card-title { font-size: 0.9rem; font-weight: 600; color: var(--text); letter-spacing:-0.1px; }
+  .card-subtitle { font-size: 0.72rem; color: var(--text3); margin-top: 3px; font-family:'DM Mono',monospace; }
+
+  /* ── KPI GRID ── */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  @media(max-width:1024px){ .kpi-grid { grid-template-columns: repeat(2,1fr); } }
+  @media(max-width:560px){ .kpi-grid { grid-template-columns: 1fr 1fr; } }
+
+  .kpi-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px 20px;
+    box-shadow: var(--shadow-sm);
+    transition: box-shadow 0.2s, transform 0.2s;
+  }
+
+  .kpi-card:hover { box-shadow: var(--shadow); transform: translateY(-1px); }
+
+  .kpi-top { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }
+
+  .kpi-icon {
+    width: 34px; height: 34px;
+    border-radius: 9px;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  .kpi-icon svg { width:17px; height:17px; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; fill:none; }
+  .kpi-icon.blue { background:var(--blue-bg); } .kpi-icon.blue svg { stroke:var(--blue); }
+  .kpi-icon.green { background:var(--green-bg); } .kpi-icon.green svg { stroke:var(--green); }
+  .kpi-icon.red { background:var(--red-bg); } .kpi-icon.red svg { stroke:var(--red); }
+  .kpi-icon.amber { background:var(--amber-bg); } .kpi-icon.amber svg { stroke:var(--amber); }
+
+  .kpi-badge {
+    font-size: 0.68rem; font-weight: 700;
+    padding: 3px 8px; border-radius: 20px;
+    display:inline-flex; align-items:center; gap:3px;
+  }
+
+  .kpi-badge.up { background:var(--green-bg); color:var(--green); }
+  .kpi-badge.down { background:var(--red-bg); color:var(--red); }
+  .kpi-badge.warn { background:var(--amber-bg); color:var(--amber); }
+
+  .kpi-label { font-size:0.73rem; font-weight:500; color:var(--text2); margin-bottom:6px; }
+
+  .kpi-value {
+    font-size: 1.85rem; font-weight: 700; letter-spacing:-1.5px; line-height:1; color:var(--text);
+  }
+
+  .kpi-sub { font-size:0.68rem; color:var(--text3); margin-top:5px; font-family:'DM Mono',monospace; }
+
+  /* ── MAIN LAYOUT ── */
+  .layout-main { display:grid; grid-template-columns:1fr 320px; gap:16px; margin-bottom:16px; }
+  @media(max-width:1024px){ .layout-main { grid-template-columns:1fr; } }
+
+  .layout-bottom { display:grid; grid-template-columns:1fr 1fr 260px; gap:16px; margin-bottom:16px; }
+  @media(max-width:900px){ .layout-bottom { grid-template-columns:1fr 1fr; } }
+  @media(max-width:600px){ .layout-bottom { grid-template-columns:1fr; } }
+
+  /* ── TOGGLE ROW ── */
+  .chart-toggle { display:flex; gap:4px; margin-bottom:16px; }
+
+  .tgl {
+    padding: 5px 13px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--text2);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .tgl.active { background: var(--text); border-color: var(--text); color: #fff; font-weight:600; }
+  .tgl:hover:not(.active) { border-color: var(--blue); color: var(--blue); }
+
+  /* ── SIDEBAR VOLUME ── */
+  .vol-big {
+    font-size: 2.2rem; font-weight: 700; letter-spacing:-2px;
+    display:flex; align-items:baseline; gap:6px; margin-bottom:4px;
+  }
+  .vol-big span { font-size:1rem; font-weight:400; color:var(--text2); letter-spacing:0; }
+
+  .vol-badge {
+    display:inline-flex; align-items:center; gap:4px;
+    background:var(--red-bg); color:var(--red);
+    padding:4px 10px; border-radius:20px;
+    font-size:0.72rem; font-weight:700;
+    margin-bottom:18px;
+  }
+
+  .vol-badge svg { width:11px; height:11px; fill:none; stroke:currentColor; stroke-width:2.5; stroke-linecap:round; stroke-linejoin:round; }
+
+  .vol-item {
+    padding: 10px 0;
+    border-bottom: 1px solid #f3f4f6;
+  }
+  .vol-item:last-child { border-bottom:none; }
+
+  .vol-row { display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; }
+  .vol-name { font-size:0.8rem; font-weight:500; color:var(--text2); }
+  .vol-val { font-size:0.8rem; font-weight:700; font-family:'DM Mono',monospace; }
+
+  .vol-bar { height:5px; background:#f1f5f9; border-radius:3px; overflow:hidden; }
+  .vol-fill { height:100%; border-radius:3px; transition:width 1s ease; }
+
+  .risk-pill {
+    font-size:0.62rem; font-weight:700;
+    padding:2px 7px; border-radius:20px;
+    font-family:'DM Mono',monospace;
+  }
+  .risk-pill.crit { background:var(--red-bg); color:var(--red); }
+  .risk-pill.high { background:#fff7ed; color:var(--orange); }
+  .risk-pill.med { background:var(--amber-bg); color:var(--amber); }
+
+  /* ── MATH CARDS ── */
+  .math-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-bottom:16px; }
+  @media(max-width:800px){ .math-grid { grid-template-columns:1fr; } }
+
+  .math-card {
+    background:var(--surface); border:1px solid var(--border);
+    border-radius:var(--radius); padding:18px; box-shadow:var(--shadow-sm);
+  }
+
+  .math-top { display:flex; align-items:center; gap:10px; margin-bottom:12px; }
+
+  .math-badge {
+    width:30px; height:30px; border-radius:8px;
+    display:flex; align-items:center; justify-content:center; flex-shrink:0;
+  }
+
+  .math-badge svg { width:15px; height:15px; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .math-badge.blue { background:var(--blue-bg); } .math-badge.blue svg { stroke:var(--blue); }
+  .math-badge.red { background:var(--red-bg); } .math-badge.red svg { stroke:var(--red); }
+  .math-badge.amber { background:var(--amber-bg); } .math-badge.amber svg { stroke:var(--amber); }
+
+  .math-title { font-size:0.82rem; font-weight:600; color:var(--text); }
+  .math-type { font-size:0.68rem; color:var(--text3); margin-top:1px; }
+
+  .formula-box {
+    border-radius:8px; padding:10px 13px;
+    font-family:'DM Mono',monospace; font-size:0.82rem;
+    margin-bottom:10px; line-height:1.4;
+  }
+
+  .formula-box.blue { background:var(--blue-bg); color:var(--blue); }
+  .formula-box.red { background:var(--red-bg); color:#b91c1c; }
+  .formula-box.amber { background:var(--amber-bg); color:#92400e; }
+
+  .math-desc { font-size:0.75rem; color:var(--text2); line-height:1.55; }
+  .math-desc strong { color:var(--text); }
+
+  /* ── QA GRID ── */
+  .qa-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-bottom:16px; }
+  @media(max-width:900px){ .qa-grid { grid-template-columns:1fr 1fr; } }
+  @media(max-width:600px){ .qa-grid { grid-template-columns:1fr; } }
+
+  .qa-card {
+    background:var(--surface); border:1px solid var(--border);
+    border-radius:var(--radius-sm); padding:16px; box-shadow:var(--shadow-sm);
+    transition:box-shadow 0.2s, transform 0.2s;
+  }
+  .qa-card:hover { box-shadow:var(--shadow); transform:translateY(-1px); }
+
+  .qa-head { display:flex; align-items:center; gap:7px; margin-bottom:7px; }
+
+  .qa-icon {
+    width:22px; height:22px; border-radius:5px;
+    background:var(--surface2); border:1px solid var(--border);
+    display:flex; align-items:center; justify-content:center; flex-shrink:0;
+  }
+
+  .qa-icon svg { width:11px; height:11px; fill:none; stroke:var(--text2); stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+
+  .qa-q { font-size:0.78rem; font-weight:600; color:var(--text); }
+  .qa-a { font-size:0.74rem; color:var(--text2); line-height:1.55; }
+  .qa-a strong { color:var(--text); }
+
+  /* ── ALERT ── */
+  .alert-bar {
+    background:#fff5f5; border:1px solid #fca5a5;
+    border-radius:var(--radius); padding:14px 18px;
+    display:flex; align-items:flex-start; gap:12px;
+    margin-bottom:16px; box-shadow:var(--shadow-sm);
+  }
+
+  .alert-icon {
+    width:32px; height:32px; flex-shrink:0;
+    background:var(--red-bg); border-radius:8px;
+    display:flex; align-items:center; justify-content:center;
+  }
+
+  .alert-icon svg { width:16px; height:16px; fill:none; stroke:var(--red); stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+
+  .alert-text { font-size:0.8rem; color:var(--text2); line-height:1.55; }
+  .alert-text strong { color:var(--red); }
+
+  /* ── INSIGHT CARD ── */
+  .insight-card {
+    background: linear-gradient(145deg, #0f1117 0%, #1e293b 60%, #1e3a5f 100%);
+    border-radius:var(--radius); padding:22px;
+    color:#fff; position:relative; overflow:hidden;
+    display:flex; flex-direction:column; justify-content:flex-end;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.18);
+  }
+
+  .insight-card::before {
+    content:''; position:absolute; top:-60px; right:-60px;
+    width:200px; height:200px; border-radius:50%;
+    background:radial-gradient(circle, rgba(99,102,241,0.35) 0%, transparent 70%);
+  }
+
+  .insight-card::after {
+    content:''; position:absolute; bottom:-30px; left:-30px;
+    width:140px; height:140px; border-radius:50%;
+    background:radial-gradient(circle, rgba(16,185,129,0.2) 0%, transparent 70%);
+  }
+
+  .insight-tag {
+    display:inline-flex; align-items:center; gap:6px;
+    background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.15);
+    border-radius:20px; padding:4px 11px;
+    font-size:0.68rem; color:rgba(255,255,255,0.75);
+    margin-bottom:14px; width:fit-content; position:relative; z-index:1;
+  }
+
+  .insight-tag svg { width:11px; height:11px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+
+  .insight-big {
+    font-size:2.8rem; font-weight:700; letter-spacing:-2px; line-height:1;
+    margin-bottom:8px; position:relative; z-index:1;
+  }
+
+  .insight-big span { font-size:1.4rem; font-weight:400; opacity:0.7; }
+
+  .insight-text {
+    font-size:0.78rem; line-height:1.5; color:rgba(255,255,255,0.7);
+    position:relative; z-index:1;
+  }
+
+  .insight-text strong { color:#fff; }
+
+  .insight-prog { margin-top:14px; position:relative; z-index:1; }
+  .insight-prog-label { display:flex; justify-content:space-between; margin-bottom:5px; }
+  .insight-prog-label span { font-size:0.65rem; color:rgba(255,255,255,0.45); font-family:'DM Mono',monospace; }
+  .insight-prog-track { height:4px; background:rgba(255,255,255,0.12); border-radius:2px; }
+  .insight-prog-fill { height:100%; border-radius:2px; background:linear-gradient(90deg,#10b981,#34d399); width:57%; }
+
+  /* ── TIMELINE (inside card) ── */
+  .timeline { display:flex; flex-direction:column; gap:0; }
+
+  .tl-item { display:flex; gap:11px; padding-bottom:14px; position:relative; }
+  .tl-item::before { content:''; position:absolute; left:6px; top:18px; bottom:0; width:1px; background:var(--border); }
+  .tl-item:last-child::before { display:none; }
+
+  .tl-dot {
+    width:14px; height:14px; border-radius:50%;
+    border:2px solid; flex-shrink:0; background:var(--surface); margin-top:2px;
+  }
+  .tl-dot.green { border-color:var(--green); }
+  .tl-dot.yellow { border-color:var(--amber); }
+  .tl-dot.orange { border-color:var(--orange); }
+  .tl-dot.red { border-color:var(--red); }
+
+  .tl-time { font-family:'DM Mono',monospace; font-size:0.63rem; color:var(--text3); margin-bottom:2px; }
+  .tl-text { font-size:0.76rem; color:var(--text2); line-height:1.4; }
+  .tl-text strong { color:var(--text); }
+
+  /* ── ODS ── */
+  .ods-row { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:32px; }
+
+  .ods-chip {
+    display:flex; align-items:center; gap:6px;
+    padding:5px 13px; background:var(--surface);
+    border:1px solid var(--border); border-radius:20px;
+    font-size:0.75rem; font-weight:500; color:var(--text2);
+    box-shadow:var(--shadow-sm);
+  }
+
+  .ods-chip strong { font-weight:700; color:var(--text); }
+
+  /* ── SECTION LABEL ── */
+  .section-label {
+    font-size:0.68rem; font-weight:600; color:var(--text3);
+    text-transform:uppercase; letter-spacing:0.8px;
+    display:flex; align-items:center; gap:8px;
+    margin-bottom:12px; margin-top:20px;
+  }
+  .section-label::after { content:''; flex:1; height:1px; background:var(--border); }
+
+  /* ── FOOTER ── */
+  footer { border-top:1px solid var(--border); padding:18px 0 0; display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; }
+  footer p { font-size:0.68rem; color:var(--text3); font-family:'DM Mono',monospace; }
+
+  /* ── ANIMATIONS ── */
+  .fade-up { opacity:0; transform:translateY(14px); animation:fadeUp 0.45s ease forwards; }
+  @keyframes fadeUp { to { opacity:1; transform:translateY(0); } }
+  .d1{animation-delay:.05s} .d2{animation-delay:.1s} .d3{animation-delay:.15s}
+  .d4{animation-delay:.2s} .d5{animation-delay:.25s} .d6{animation-delay:.3s}
+
+  .count { display:inline-block; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <!-- HEADER -->
+  <div class="page-header">
+    <div class="page-brand">
+      <div class="brand-icon">
+        <svg viewBox="0 0 24 24"><path d="M2 12c2-4 5-6 10-6s8 2 10 6"/><path d="M6 16c1.5-2 3.5-3 6-3s4.5 1 6 3"/><circle cx="12" cy="20" r="1" fill="white" stroke="none"/></svg>
+      </div>
+      <div>
+        <div class="page-title">TietêWatch</div>
+        <div class="page-subtitle">Bacia do Alto Tietê · São Paulo · FIAP — Eng. de Software</div>
+      </div>
+    </div>
+    <div class="header-right">
+      <div class="status-pill">
+        <span class="status-dot"></span> Situação Crítica
+      </div>
+    </div>
+  </div>
+
+  <!-- KPI CARDS -->
+  <div class="kpi-grid">
+    <div class="kpi-card fade-up d1">
+      <div class="kpi-top">
+        <div class="kpi-icon green">
+          <svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        </div>
+        <div class="kpi-badge warn">base</div>
+      </div>
+      <div class="kpi-label">Descarte Atual / Dia</div>
+      <div class="kpi-value"><span class="count" data-n="58" data-s="t">0t</span></div>
+      <div class="kpi-sub">406 t/semana · linha de base</div>
+    </div>
+
+    <div class="kpi-card fade-up d2">
+      <div class="kpi-top">
+        <div class="kpi-icon red">
+          <svg viewBox="0 0 24 24"><line x1="12" y1="20" x2="12" y2="10"/><line x1="18" y1="20" x2="18" y2="4"/><line x1="6" y1="20" x2="6" y2="16"/></svg>
+        </div>
+        <div class="kpi-badge down" id="kpi-pred-badge">+155%</div>
+      </div>
+      <div class="kpi-label">Previsão — Modelo Exp.</div>
+      <div class="kpi-value"><span class="count" data-n="148" data-s="t" id="kpi-pred">0t</span></div>
+      <div class="kpi-sub" id="kpi-pred-sub">semana 52 · 1.036 t/sem</div>
+    </div>
+
+    <div class="kpi-card fade-up d3">
+      <div class="kpi-top">
+        <div class="kpi-icon blue">
+          <svg viewBox="0 0 24 24"><path d="M3 12 C3 7 7 3 12 3s9 4 9 9-4 9-9 9-9-4-9-9z"/><path d="M12 8v4l3 3"/></svg>
+        </div>
+        <div class="kpi-badge down">crítico</div>
+      </div>
+      <div class="kpi-label">Semana Crítica Estimada</div>
+      <div class="kpi-value">S<span class="count" data-n="28" data-s="">0</span></div>
+      <div class="kpi-sub">limiar de saturação do escoamento</div>
+    </div>
+
+    <div class="kpi-card fade-up d4">
+      <div class="kpi-top">
+        <div class="kpi-icon amber">
+          <svg viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        </div>
+        <div class="kpi-badge down">R$4,2mi</div>
+      </div>
+      <div class="kpi-label">Custo Extra Estimado</div>
+      <div class="kpi-value"><span class="count" data-n="12" data-s="">0</span> rios</div>
+      <div class="kpi-sub">afluentes afetados · 6 meses</div>
+    </div>
+  </div>
+
+  <!-- ALERT -->
+  <div class="alert-bar fade-up d4">
+    <div class="alert-icon">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+    </div>
+    <div class="alert-text">
+      <strong>Saturação projetada em ≈ 28 semanas:</strong> Com crescimento exponencial de 3,2%/mês,
+      a capacidade de escoamento dos afluentes será ultrapassada — elevando o risco de enchentes
+      e contaminação hídrica generalizada na Bacia do Alto Tietê.
+    </div>
+  </div>
+
+  <!-- MAIN CHART + SIDEBAR -->
+  <div class="layout-main fade-up d5">
+    <div class="card" id="main-chart-card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Volume de Resíduos nos Afluentes</div>
+          <div class="card-subtitle" id="main-chart-sub">Evolução semanal · toneladas/semana · semanas 1–52</div>
+        </div>
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <div class="seg-group" id="model-group">
+            <button class="seg-btn active" onclick="setModel('all',this,'model-group')">Todos os modelos</button>
+            <button class="seg-btn" onclick="setModel('linear',this,'model-group')">Linear</button>
+            <button class="seg-btn" onclick="setModel('exp',this,'model-group')">Exponencial</button>
+            <button class="seg-btn" onclick="setModel('log',this,'model-group')">Logístico</button>
+          </div>
+          <div class="seg-group" id="horizon-group">
+            <button class="seg-btn" onclick="setHorizon(26,this,'horizon-group')">6 meses</button>
+            <button class="seg-btn active" onclick="setHorizon(52,this,'horizon-group')">12 meses</button>
+          </div>
+        </div>
+      </div>
+      <canvas id="mainChart" height="240"></canvas>
+    </div>
+
+    <div class="card" id="vol-card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Distribuição por Afluente</div>
+          <div class="card-subtitle">Volume estimado · t/semana · base</div>
+        </div>
+        <select class="select-ctrl" id="afluente-select" onchange="filterAfluente(this.value)">
+          <option value="all">Todos</option>
+          <option value="pinheiros">Pinheiros</option>
+          <option value="tamanduatei">Tamanduateí</option>
+          <option value="aricanduva">Aricanduva</option>
+          <option value="tiete">Tietê Central</option>
+        </select>
+      </div>
+
+      <div class="vol-big">406<span>t/sem</span></div>
+      <div class="vol-badge">
+        <svg viewBox="0 0 24 24"><polyline points="18 15 12 9 6 15"/></svg>
+        +3,2% / mês · modelo exp.
+      </div>
+
+      <div id="vol-items">
+        <!-- Rendered by JS based on filter -->
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM ROW -->
+  <div class="layout-bottom fade-up d6">
+    <div class="card" id="accum-card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Volume Acumulado</div>
+          <div class="card-subtitle">Mensal · toneladas totais</div>
+        </div>
+      </div>
+      <canvas id="accumChart" height="160"></canvas>
+    </div>
+
+    <div class="card" id="delta-card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Taxa de Crescimento Semanal</div>
+          <div class="card-subtitle">Δ t/semana · modelo exponencial</div>
+        </div>
+      </div>
+      <canvas id="deltaChart" height="160"></canvas>
+    </div>
+
+    <div class="insight-card">
+      <div class="insight-tag">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+        Análise crítica
+      </div>
+      <div class="insight-big">28<span> sem</span></div>
+      <div class="insight-text">
+        <strong>Janela de intervenção.</strong> Após a semana 16, o custo de remediação supera o de prevenção. Tecnologia como solução urgente.
+      </div>
+      <div class="insight-prog">
+        <div class="insight-prog-label">
+          <span>Janela segura</span><span>57% consumida</span>
+        </div>
+        <div class="insight-prog-track"><div class="insight-prog-fill"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MATH SECTION -->
+  <div class="section-label">Modelagem Matemática</div>
+  <div class="math-grid fade-up d1">
+    <div class="math-card">
+      <div class="math-top">
+        <div class="math-badge blue">
+          <svg viewBox="0 0 24 24"><line x1="4" y1="20" x2="20" y2="4"/><line x1="4" y1="4" x2="20" y2="20" opacity="0"/><polyline points="14 4 20 4 20 10"/></svg>
+        </div>
+        <div>
+          <div class="math-title">Modelo Linear</div>
+          <div class="math-type">Crescimento constante</div>
+        </div>
+      </div>
+      <div class="formula-box blue">f(t) = 406 + 18 · t</div>
+      <div class="math-desc">Volume cresce <strong>18 t/semana</strong> de forma constante. Representa crescimento urbano estável sem intervenção. Em S26: <strong>≈ 874 t/sem</strong>. Em S52: <strong>≈ 1.342 t/sem</strong>.</div>
+    </div>
+    <div class="math-card">
+      <div class="math-top">
+        <div class="math-badge red">
+          <svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        </div>
+        <div>
+          <div class="math-title">Modelo Exponencial</div>
+          <div class="math-type">Crescimento acelerado · principal</div>
+        </div>
+      </div>
+      <div class="formula-box red">f(t) = 406 · e^(0,032 · t)</div>
+      <div class="math-desc">Taxa de <strong>3,2%/mês</strong>. Modela sazonalidade (chuvas, feiras livres). Em S26: <strong>≈ 874 t/sem</strong>. Em S52: <strong>≈ 1.882 t/sem</strong>. R² ≈ 0,93.</div>
+    </div>
+    <div class="math-card">
+      <div class="math-top">
+        <div class="math-badge amber">
+          <svg viewBox="0 0 24 24"><path d="M3 20 Q12 4 21 20"/></svg>
+        </div>
+        <div>
+          <div class="math-title">Modelo Logístico</div>
+          <div class="math-type">Limitado pela capacidade física</div>
+        </div>
+      </div>
+      <div class="formula-box amber">f(t) = 1200 / (1 + e^(−0,18·(t−24)))</div>
+      <div class="math-desc">L = <strong>1.200 t</strong> (cap. máx.), k = 0,18, t₀ = 24 sem (inflexão). Modela o <strong>limite físico</strong> dos afluentes antes da inundação.</div>
+    </div>
+  </div>
+
+  <!-- INTERPRETATION -->
+  <div class="section-label">Interpretação Matemática</div>
+  <div class="qa-grid fade-up d2">
+    <div class="qa-card">
+      <div class="qa-head">
+        <div class="qa-icon"><svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></div>
+        <div class="qa-q">Tipo de crescimento</div>
+      </div>
+      <div class="qa-a">O problema cresce de forma <strong>exponencial</strong>. Dados históricos mostram +3,2%/mês após eventos de chuva, condizente com f(t) = 406·e^(0,032t).</div>
+    </div>
+    <div class="qa-card">
+      <div class="qa-head">
+        <div class="qa-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div>
+        <div class="qa-q">Tempo até situação crítica</div>
+      </div>
+      <div class="qa-a">No modelo exponencial, o volume atingirá <strong>1.000 t/semana</strong> na Semana 28 (~7 meses), limiar estimado para sobrecarga da drenagem.</div>
+    </div>
+    <div class="qa-card">
+      <div class="qa-head">
+        <div class="qa-icon"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></div>
+        <div class="qa-q">Previsibilidade</div>
+      </div>
+      <div class="qa-a">Comportamento <strong>previsível e sazonal</strong>: picos após chuvas e feiras livres nos fins de semana. R² ajustado do modelo exp. ≈ <strong>0,93</strong>.</div>
+    </div>
+    <div class="qa-card">
+      <div class="qa-head">
+        <div class="qa-icon"><svg viewBox="0 0 24 24"><path d="M3 12 C3 7 7 3 12 3s9 4 9 9-4 9-9 9-9-4-9-9z"/><path d="M12 8v4l3 3"/></svg></div>
+        <div class="qa-q">Risco de enchentes</div>
+      </div>
+      <div class="qa-a">Acima de <strong>850 t/semana</strong> no Pinheiros, modelos hidrológicos indicam redução de <strong>40% da capacidade de escoamento</strong>, elevando o risco de inundações.</div>
+    </div>
+    <div class="qa-card">
+      <div class="qa-head">
+        <div class="qa-icon"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg></div>
+        <div class="qa-q">Existe padrão?</div>
+      </div>
+      <div class="qa-a">Picos quinzenais nos dias de coleta irregular e variação sazonal no verão. Crescimento estrutural de <strong>+22%/ano</strong> identificado no Alto Tietê.</div>
+    </div>
+    <div class="qa-card">
+      <div class="qa-head">
+        <div class="qa-icon"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg></div>
+        <div class="qa-q">Impacto em 6 meses</div>
+      </div>
+      <div class="qa-a">Modelo exp.: <strong>+155% de volume</strong> (406 → 1.036 t/sem). Custo público adicional estimado: <strong>R$ 4,2 milhões</strong> em limpeza e dragagem de afluentes.</div>
+    </div>
+  </div>
+
+  <!-- TIMELINE + CRITICAL ANALYSIS -->
+  <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:16px;" class="fade-up d3">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Linha do Tempo de Risco</div>
+      </div>
+      <div class="timeline">
+        <div class="tl-item">
+          <div class="tl-dot green"></div>
+          <div>
+            <div class="tl-time">SEM 1–8 · HOJE</div>
+            <div class="tl-text"><strong>406 t/sem</strong> — situação gerenciável, sem coleta eficiente nos afluentes periféricos.</div>
+          </div>
+        </div>
+        <div class="tl-item">
+          <div class="tl-dot yellow"></div>
+          <div>
+            <div class="tl-time">SEM 9–16 · ~2 MESES</div>
+            <div class="tl-text"><strong>530–660 t/sem</strong> — início de obstrução visível em Aricanduva e Tamanduateí. Alerta moderado.</div>
+          </div>
+        </div>
+        <div class="tl-item">
+          <div class="tl-dot orange"></div>
+          <div>
+            <div class="tl-time">SEM 17–26 · ~5 MESES</div>
+            <div class="tl-text"><strong>660–900 t/sem</strong> — risco alto de enchentes localizadas. Ação emergencial necessária.</div>
+          </div>
+        </div>
+        <div class="tl-item">
+          <div class="tl-dot red"></div>
+          <div>
+            <div class="tl-time">SEM 27–52 · 6–12 MESES</div>
+            <div class="tl-text"><strong>Acima de 1.000 t/sem</strong> — sistema de drenagem saturado. Enchentes generalizadas. Custo bilionário.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Análise Crítica — Engenharia de Software</div>
+      </div>
+      <div style="font-size:0.8rem; color:var(--text2); line-height:1.7;">
+        <p style="margin-bottom:10px;">O problema do descarte irregular nos afluentes da Bacia do Alto Tietê é essencialmente um <strong style="color:var(--text)">problema de dados não capturados</strong>. Sem sensor, sem registro, sem priorização — sem dados, não há política pública eficaz.</p>
+        <p style="margin-bottom:10px;">Uma solução de Engenharia de Software deve atacar exatamente isso: <strong style="color:var(--blue)">captura contínua → processamento → alerta → ação</strong>. O dashboard TietêWatch transforma o problema invisível em dado visualizável e acionável.</p>
+        <p>Os modelos matemáticos mostram que a <strong style="color:var(--text)">janela de intervenção</strong> é de aproximadamente <strong style="color:var(--text)">16 semanas</strong> antes que o custo de remediação supere o custo de prevenção.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ODS -->
+  <div class="section-label">ODS — Objetivos de Desenvolvimento Sustentável</div>
+  <div class="ods-row fade-up d4">
+    <div class="ods-chip"><strong>ODS 11</strong> Cidades Sustentáveis</div>
+    <div class="ods-chip"><strong>ODS 12</strong> Consumo e Produção Responsáveis</div>
+    <div class="ods-chip"><strong>ODS 13</strong> Ação Climática</div>
+    <div class="ods-chip"><strong>ODS 3</strong> Saúde e Bem-Estar</div>
+    <div class="ods-chip"><strong>ODS 6</strong> Água Potável e Saneamento</div>
+  </div>
+
+  <footer>
+    <p>TietêWatch · Monitoramento de Resíduos Urbanos · FIAP — Engenharia de Software</p>
+    <p>Dados simulados · fontes: SABESP · PMSP · ANA · referência: 58 t/dia</p>
+  </footer>
+
+</div>
+
+<script>
+// ── COUNTERS ──
+function animateCounters() {
+  document.querySelectorAll('.count').forEach(el => {
+    const target = parseInt(el.dataset.n);
+    const suffix = el.dataset.s || '';
+    let cur = 0;
+    const step = Math.max(1, Math.ceil(target / 50));
+    const timer = setInterval(() => {
+      cur = Math.min(cur + step, target);
+      el.textContent = cur + suffix;
+      if (cur >= target) clearInterval(timer);
+    }, 28);
+  });
+}
+setTimeout(animateCounters, 250);
+
+// ── DATA ──
+const allWeeks = Array.from({length:52}, (_,i) => `S${i+1}`);
+const allN = Array.from({length:52}, (_,i) => i+1);
+const BASE = 406;
+
+function linear(t) { return Math.round(BASE + 18*t); }
+function exp_(t)  { return Math.round(BASE * Math.exp(0.032*t)); }
+function log_(t)  { return Math.round(1200 / (1 + Math.exp(-0.18*(t-24)))); }
+
+const AFLUENTE_WEIGHTS = {
+  all: 1, pinheiros: 0.32, tamanduatei: 0.26, aricanduva: 0.18, tiete: 0.14
+};
+
+const AFLUENTE_DATA = [
+  { name:'Rio Pinheiros',  key:'pinheiros',  pct:32, color:{ bar:'#dc2626', risk:'crit', label:'CRÍTICO'  }},
+  { name:'Tamanduateí',    key:'tamanduatei',pct:26, color:{ bar:'#ea580c', risk:'high', label:'ALTO'     }},
+  { name:'Aricanduva',     key:'aricanduva', pct:18, color:{ bar:'#d97706', risk:'med',  label:'MÉDIO'    }},
+  { name:'Tietê Central',  key:'tiete',      pct:14, color:{ bar:'#2563eb', risk:'med',  label:'MÉDIO'    }},
+  { name:'Outros',         key:'outros',     pct:10, color:{ bar:'#9ca3af', risk:null,   label:null       }},
+];
+
+// ── STATE ──
+let horizon = 52;
+let afluente = 'all';
+let model = 'all';
+
+// ── CHART DEFAULTS ──
+Chart.defaults.font.family = "'DM Sans', sans-serif";
+Chart.defaults.font.size = 11;
+Chart.defaults.color = '#9ca3af';
+Chart.defaults.borderColor = '#e4e7ec';
+
+const tooltipDefaults = {
+  backgroundColor:'#fff',
+  borderColor:'#e4e7ec',
+  borderWidth:1,
+  titleColor:'#0f1117',
+  bodyColor:'#6b7280',
+  padding:10,
+};
+
+// ── MAIN CHART ──
+const mainCtx = document.getElementById('mainChart').getContext('2d');
+let mainChart = new Chart(mainCtx, {
+  type:'line',
+  data: { labels:[], datasets:[] },
+  options:{
+    responsive:true,
+    interaction:{ mode:'index', intersect:false },
+    plugins:{
+      legend:{ position:'bottom', labels:{ padding:18, usePointStyle:true, pointStyleWidth:10 }},
+      tooltip:{ ...tooltipDefaults, callbacks:{ label: c => ` ${c.dataset.label}: ${c.parsed.y.toLocaleString('pt-BR')} t/sem` }}
+    },
+    scales:{
+      x:{ grid:{color:'#f3f4f6'}, ticks:{maxTicksLimit:13}},
+      y:{ grid:{color:'#f3f4f6'}, ticks:{ callback: v => v>=1000?(v/1000).toFixed(1)+'k':v }}
+    }
+  }
+});
+
+// ── ACCUM CHART ──
+const accumCtx = document.getElementById('accumChart').getContext('2d');
+let accumChart = new Chart(accumCtx, {
+  type:'bar',
+  data:{ labels:[], datasets:[] },
+  options:{
+    responsive:true,
+    plugins:{
+      legend:{ position:'bottom', labels:{ padding:14, usePointStyle:true, pointStyleWidth:8 }},
+      tooltip:{ ...tooltipDefaults, callbacks:{ label: c => ` ${c.dataset.label}: ${c.parsed.y.toLocaleString('pt-BR')} t` }}
+    },
+    scales:{
+      x:{ grid:{display:false} },
+      y:{ grid:{color:'#f3f4f6'}, ticks:{ callback: v => (v/1000).toFixed(0)+'k' }}
+    }
+  }
+});
+
+// ── DELTA CHART ──
+const deltaCtx = document.getElementById('deltaChart').getContext('2d');
+let deltaChart = new Chart(deltaCtx, {
+  type:'line',
+  data:{ labels:[], datasets:[] },
+  options:{
+    responsive:true,
+    plugins:{
+      legend:{ position:'bottom', labels:{ padding:14, usePointStyle:true, pointStyleWidth:8 }},
+      tooltip:{ ...tooltipDefaults, callbacks:{ label: c => ` +${c.parsed.y} t nessa semana` }}
+    },
+    scales:{
+      x:{ grid:{color:'#f3f4f6'}, ticks:{maxTicksLimit:13} },
+      y:{ grid:{color:'#f3f4f6'}, ticks:{ callback: v=>'+'+v+'t' }}
+    }
+  }
+});
+
+// ── RENDER VOLUME SIDEBAR ──
+function renderVol() {
+  const el = document.getElementById('vol-items');
+  const items = afluente === 'all'
+    ? AFLUENTE_DATA
+    : AFLUENTE_DATA.filter(d => d.key === afluente || d.key === 'outros');
+
+  el.innerHTML = items.map(d => {
+    const val = Math.round(BASE * d.pct / 100);
+    const riskHtml = d.color.risk
+      ? `<span class="risk-pill ${d.color.risk}">${d.color.label}</span>` : '';
+    return `
+      <div class="vol-item">
+        <div class="vol-row">
+          <span class="vol-name">${d.name}</span>
+          <div style="display:flex;align-items:center;gap:8px;">
+            ${riskHtml}
+            <span class="vol-val" style="color:${d.color.bar}">${val}t</span>
+          </div>
+        </div>
+        <div class="vol-bar">
+          <div class="vol-fill" style="width:${d.pct}%; background:${d.color.bar};"></div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+// ── RENDER ALL CHARTS ──
+function renderAll() {
+  const weeks = allWeeks.slice(0, horizon);
+  const ns    = allN.slice(0, horizon);
+  const w = AFLUENTE_WEIGHTS[afluente] || 1;
+
+  const linD = ns.map(t => Math.round(linear(t) * w));
+  const expD = ns.map(t => Math.round(exp_(t)   * w));
+  const logD = ns.map(t => Math.round(log_(t)   * w));
+
+  const showLinear = model === 'all' || model === 'linear';
+  const showExp    = model === 'all' || model === 'exp';
+  const showLog    = model === 'all' || model === 'log';
+
+  // subtitle
+  document.getElementById('main-chart-sub').textContent =
+    `Evolução semanal · toneladas/semana · semanas 1–${horizon}${afluente !== 'all' ? ' · ' + AFLUENTE_DATA.find(d=>d.key===afluente)?.name : ''}`;
+
+  // main chart
+  mainChart.data.labels = weeks;
+  mainChart.data.datasets = [
+    showLinear && {
+      label:'Linear',
+      data: linD,
+      borderColor:'#2563eb',
+      backgroundColor:'rgba(37,99,235,0.05)',
+      borderWidth:2, pointRadius:0, tension:0.35, fill:true
+    },
+    showExp && {
+      label:'Exponencial',
+      data: expD,
+      borderColor:'#dc2626',
+      backgroundColor:'rgba(220,38,38,0.04)',
+      borderWidth:2.5, pointRadius:0, tension:0.35, fill:true
+    },
+    showLog && {
+      label:'Logístico (L=1200t)',
+      data: logD,
+      borderColor:'#d97706',
+      backgroundColor:'transparent',
+      borderWidth:2, pointRadius:0, tension:0.45, fill:false, borderDash:[5,4]
+    },
+    {
+      label:'Limiar crítico',
+      data: ns.map(()=>Math.round(1000*w)),
+      borderColor:'rgba(220,38,38,0.35)',
+      borderWidth:1, pointRadius:0, fill:false, borderDash:[4,4]
+    }
+  ].filter(Boolean);
+  mainChart.update();
+
+  // accum chart
+  const months = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'].slice(0, Math.ceil(horizon/4));
+  let cL=0, cE=0;
+  const aL=[], aE=[];
+  for (let m=0; m<months.length; m++) {
+    const s=m*4, e=Math.min(s+4, horizon);
+    for (let i=s;i<e;i++) { cL+=linD[i]||0; cE+=expD[i]||0; }
+    aL.push(cL); aE.push(cE);
+  }
+  accumChart.data.labels = months;
+  accumChart.data.datasets = [
+    { label:'Linear (acum.)',      data:aL, backgroundColor:'rgba(37,99,235,0.15)', borderColor:'#2563eb', borderWidth:1, borderRadius:4 },
+    { label:'Exponencial (acum.)', data:aE, backgroundColor:'rgba(220,38,38,0.12)', borderColor:'#dc2626', borderWidth:1, borderRadius:4 },
+  ];
+  accumChart.update();
+
+  // delta chart
+  const delta = expD.map((v,i) => i===0?0: Math.round(v-expD[i-1]));
+  deltaChart.data.labels = weeks;
+  deltaChart.data.datasets = [{
+    label:'Δ crescimento semanal (t)',
+    data: delta,
+    borderColor:'#dc2626',
+    backgroundColor: ctx => {
+      const {ctx:c, chartArea} = ctx.chart;
+      if (!chartArea) return 'rgba(220,38,38,0.1)';
+      const g = c.createLinearGradient(0,chartArea.top,0,chartArea.bottom);
+      g.addColorStop(0,'rgba(220,38,38,0.18)');
+      g.addColorStop(1,'rgba(220,38,38,0)');
+      return g;
+    },
+    borderWidth:2, pointRadius:0, fill:true, tension:0.45,
+  }];
+  deltaChart.update();
+
+  // sidebar
+  renderVol();
+}
+
+// ── CONTROLS ──
+function flashCard(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.classList.remove('chart-updated');
+  void el.offsetWidth; // reflow to restart animation
+  el.classList.add('chart-updated');
+  setTimeout(() => el.classList.remove('chart-updated'), 600);
+}
+
+function setHorizon(h, btn, groupId) {
+  horizon = h;
+  document.querySelectorAll(`#${groupId} .seg-btn`).forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const w52 = Math.round(exp_(52));
+  const w26 = Math.round(exp_(26));
+  document.getElementById('kpi-pred-sub').textContent = h === 52
+    ? `semana 52 · ${w52.toLocaleString('pt-BR')} t/sem`
+    : `semana 26 · ${w26.toLocaleString('pt-BR')} t/sem`;
+  renderAll();
+  flashCard('main-chart-card');
+  flashCard('accum-card');
+  flashCard('delta-card');
+}
+
+function filterAfluente(val) {
+  afluente = val;
+  renderAll();
+  flashCard('vol-card');
+  flashCard('main-chart-card');
+}
+
+function setModel(m, btn, groupId) {
+  model = m;
+  document.querySelectorAll(`#${groupId} .seg-btn`).forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderAll();
+  flashCard('main-chart-card');
+}
+
+// ── INIT ──
+renderAll();
+</script>
+</body>
+</html>
