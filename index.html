@@ -452,9 +452,50 @@
   }
   .section-label::after { content:''; flex:1; height:1px; background:var(--border); }
 
+  /* ── MANIFESTO ── */
+  .manifesto {
+    background: var(--text);
+    border-radius: var(--radius);
+    padding: 28px 32px;
+    margin-bottom: 20px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .manifesto::before {
+    content: '"';
+    position: absolute;
+    top: -20px; left: 20px;
+    font-size: 12rem; font-weight: 700;
+    color: rgba(255,255,255,0.04);
+    line-height: 1; font-family: Georgia, serif;
+    pointer-events: none;
+  }
+
+  .manifesto-text {
+    font-size: 1rem; font-weight: 400;
+    color: rgba(255,255,255,0.88);
+    line-height: 1.8; max-width: 900px;
+    position: relative; z-index: 1;
+  }
+
+  .manifesto-text strong { color: #fff; font-weight: 700; }
+  .manifesto-text em { color: #93c5fd; font-style: normal; font-weight: 600; }
+
+  .manifesto-author {
+    margin-top: 16px;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.7rem; color: rgba(255,255,255,0.3);
+    position: relative; z-index: 1;
+    display: flex; align-items: center; gap: 10px;
+  }
+
+  .manifesto-author::before { content:''; width:20px; height:1px; background:rgba(255,255,255,0.2); }
+
   /* ── FOOTER ── */
   footer { border-top:1px solid var(--border); padding:18px 0 0; display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; }
   footer p { font-size:0.68rem; color:var(--text3); font-family:'DM Mono',monospace; }
+  footer .author { color: var(--text2); }
 
   /* ── ANIMATIONS ── */
   .fade-up { opacity:0; transform:translateY(14px); animation:fadeUp 0.45s ease forwards; }
@@ -484,6 +525,18 @@
         <span class="status-dot"></span> Situação Crítica
       </div>
     </div>
+  </div>
+
+  <!-- MANIFESTO -->
+  <div class="manifesto">
+    <p class="manifesto-text">
+      Quando vi pela primeira vez as reportagens sobre o Rio Tietê, uma coisa me chamou atenção:
+      todo mundo sabia que o problema existia, mas ninguém conseguia ver <strong>o quanto ele estava crescendo</strong>.
+      Escolhi a Bacia do Alto Tietê para este projeto porque acredito que entender um problema de verdade
+      é o primeiro passo para resolvê-lo — e que <em>tecnologia bem aplicada pode transformar dados em consciência</em>.
+      São Paulo merece um rio mais limpo. Este dashboard é a minha forma de contribuir com essa conversa.
+    </p>
+    <div class="manifesto-author">Raphaela Tatto · RM 572059 · Engenharia de Software · FIAP</div>
   </div>
 
   <!-- KPI CARDS -->
@@ -771,12 +824,12 @@
 
     <div class="card">
       <div class="card-header">
-        <div class="card-title">Análise Crítica — Engenharia de Software</div>
+        <div class="card-title">Análise Crítica — Por que a tecnologia importa aqui</div>
       </div>
-      <div style="font-size:0.8rem; color:var(--text2); line-height:1.7;">
-        <p style="margin-bottom:10px;">O problema do descarte irregular nos afluentes da Bacia do Alto Tietê é essencialmente um <strong style="color:var(--text)">problema de dados não capturados</strong>. Sem sensor, sem registro, sem priorização — sem dados, não há política pública eficaz.</p>
-        <p style="margin-bottom:10px;">Uma solução de Engenharia de Software deve atacar exatamente isso: <strong style="color:var(--blue)">captura contínua → processamento → alerta → ação</strong>. O dashboard TietêWatch transforma o problema invisível em dado visualizável e acionável.</p>
-        <p>Os modelos matemáticos mostram que a <strong style="color:var(--text)">janela de intervenção</strong> é de aproximadamente <strong style="color:var(--text)">16 semanas</strong> antes que o custo de remediação supere o custo de prevenção.</p>
+      <div style="font-size:0.8rem; color:var(--text2); line-height:1.75;">
+        <p style="margin-bottom:12px;">O descarte irregular nos afluentes da Bacia do Alto Tietê é, em grande parte, um <strong style="color:var(--text)">problema de dados não capturados</strong>. Sem saber onde o lixo se acumula, com que frequência e em que velocidade cresce, fica difícil tomar decisões eficazes de limpeza e prevenção.</p>
+        <p style="margin-bottom:12px;">A Engenharia de Software pode ajudar exatamente nisso: criar uma <strong style="color:var(--blue)">infraestrutura de captura → processamento → visualização → alerta</strong> que torna o problema visível e acionável para gestores, comunidades e cidadãos.</p>
+        <p>Os modelos matemáticos indicam uma <strong style="color:var(--text)">janela de cerca de 16 semanas</strong> antes que o custo de remediar supere o de prevenir — o que reforça a importância de agir com base em dados, antes que a situação se agrave.</p>
       </div>
     </div>
   </div>
@@ -792,7 +845,7 @@
   </div>
 
   <footer>
-    <p>TietêWatch · Monitoramento de Resíduos Urbanos · FIAP — Engenharia de Software</p>
+    <p class="author">Raphaela Tatto · RM 572059 · Engenharia de Software · FIAP</p>
     <p>Dados simulados · fontes: SABESP · PMSP · ANA · referência: 58 t/dia</p>
   </footer>
 
